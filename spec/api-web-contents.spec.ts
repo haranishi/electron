@@ -646,6 +646,30 @@ describe('webContents module', { retry: 0 }, () => {
       await w.loadURL('about:blank');
     });
 
+    it('isWaitingForResponse() becomes false before the response finishes loading', async () => {
+      s = http.createServer();
+      const { url } = await listen(s);
+      const requested = once(s, 'request');
+      const loaded = w.loadURL(url);
+      const [, response] = await requested;
+      const waiting = w.webContents.isWaitingForResponse();
+
+      // Commit the navigation but keep the response body open.
+      const navigated = once(w.webContents, 'did-navigate');
+      response.writeHead(200, { 'Content-Type': 'text/html' });
+      response.write('<!doctype html><title>loading</title>');
+      await navigated;
+      const stillLoading = w.webContents.isLoading();
+      const stillWaiting = w.webContents.isWaitingForResponse();
+      response.end();
+      await loaded;
+
+      expect(waiting).toBe(true);
+      expect(stillLoading).toBe(true);
+      expect(stillWaiting).toBe(false);
+      expect(w.webContents.isWaitingForResponse()).toBe(false);
+    });
+
     it('resolves when done loading a file URL', async () => {
       await w.loadFile(path.join(fixturesPath, 'pages', 'base-page.html'));
     });
