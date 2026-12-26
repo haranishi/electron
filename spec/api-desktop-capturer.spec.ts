@@ -3,6 +3,7 @@ import { screen, desktopCapturer, BrowserWindow } from 'electron/main';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { once } from 'node:events';
+import { createRequire } from 'node:module';
 
 import { ifdescribe, ifit, isWayland, waitUntil } from './lib/spec-helpers.ts';
 import { closeAllWindows } from './lib/window-helpers.ts';
@@ -222,6 +223,37 @@ describe('desktopCapturer', { tags: ['serial'], retry: 0 }, () => {
     for (const source of sources) {
       const sourceIds = source.id.split(':');
       expect(sourceIds[1]).not.toBe(sourceIds[2]);
+    }
+  });
+
+  ifit(process.platform === 'darwin')('keeps a window non-resizable after overlapping captures', async () => {
+    const binding = process._linkedBinding('electron_browser_desktop_capturer');
+    const original = binding.createDesktopCapturer;
+    const pending: ElectronInternal.DesktopCapturer[] = [];
+    const w = new BrowserWindow({ show: false, resizable: false });
+
+    try {
+      // Control completion order without invoking ScreenCaptureKit.
+      binding.createDesktopCapturer = () => ({
+        startHandling() {
+          pending.push(this);
+        }
+      });
+      const { getSources }: typeof import('../lib/browser/api/desktop-capturer.ts') = createRequire(import.meta.url)(
+        '../lib/browser/api/desktop-capturer.ts'
+      );
+
+      const first = getSources({ types: ['screen'] });
+      w.resizable = true; // Simulate the temporary style change made by ScreenCaptureKit.
+      const second = getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } });
+
+      pending[0]._onfinished!([], false);
+      pending[1]._onfinished!([], false);
+      await Promise.all([first, second]);
+      expect(w.resizable).toBe(false);
+    } finally {
+      binding.createDesktopCapturer = original;
+      w.destroy();
     }
   });
 

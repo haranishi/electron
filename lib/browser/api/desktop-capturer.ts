@@ -26,16 +26,6 @@ export { isDisplayMediaSystemPickerAvailable, getRestoreToken };
 export async function getSources(args: Electron.SourcesOptions) {
   if (!isValid(args)) throw new Error('Invalid options');
 
-  const resizableValues = new Map<number, boolean>();
-  if (process.platform === 'darwin') {
-    // Fix for bug in ScreenCaptureKit that modifies a window's styleMask the first time
-    // it captures a non-resizable window. We record each non-resizable window's styleMask,
-    // and we restore modified styleMasks later, after the screen capture.
-    for (const win of BaseWindow.getAllWindows()) {
-      resizableValues.set(win.id, win.resizable);
-    }
-  }
-
   const captureWindow = args.types.includes('window');
   const captureScreen = args.types.includes('screen');
 
@@ -61,6 +51,15 @@ export async function getSources(args: Electron.SourcesOptions) {
     }
   }
 
+  const nonResizableWindows = new Set<number>();
+  if (process.platform === 'darwin') {
+    // ScreenCaptureKit can temporarily make a non-resizable window resizable.
+    // An overlapping request must not restore that temporary state.
+    for (const win of BaseWindow.getAllWindows()) {
+      if (!win.resizable) nonResizableWindows.add(win.id);
+    }
+  }
+
   let resolveGetSources!: (value: ElectronInternal.GetSourcesResult[]) => void;
   let rejectGetSources!: (reason?: any) => void;
 
@@ -81,11 +80,10 @@ export async function getSources(args: Electron.SourcesOptions) {
       delete capturer._onfinished;
       capturer = null;
 
-      if (process.platform === 'darwin') {
+      if (nonResizableWindows.size > 0) {
         for (const win of BaseWindow.getAllWindows()) {
-          const resizable = resizableValues.get(win.id);
-          if (resizable !== undefined && win.resizable !== resizable) {
-            win.resizable = resizable;
+          if (nonResizableWindows.has(win.id) && win.resizable) {
+            win.resizable = false;
           }
         }
       }
