@@ -55,6 +55,19 @@ describe('electron module', () => {
   });
 });
 
+describe('default app', () => {
+  for (const [flag, version] of [
+    ['--abi', process.versions.modules],
+    ['--napi', process.versions.napi]
+  ] as const) {
+    it(`prints the version for ${flag} and exits`, async () => {
+      const { code, stdout } = await spawnAndWait(process.execPath, [flag], { timeout: 20_000 });
+      expect(code).toBe(0);
+      expect(stdout.trim()).toBe(version);
+    });
+  }
+});
+
 describe('app module', () => {
   let server: https.Server;
   let secureUrl: string;

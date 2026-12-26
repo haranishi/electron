@@ -14,6 +14,7 @@ type DefaultAppOptions = {
   webdriver: boolean;
   interactive: boolean;
   abi: boolean;
+  napi: boolean;
   modules: string[];
 };
 
@@ -27,6 +28,7 @@ const option: DefaultAppOptions = {
   webdriver: false,
   interactive: false,
   abi: false,
+  napi: false,
   modules: []
 };
 
@@ -52,6 +54,9 @@ for (const arg of argv) {
     continue;
   } else if (arg === '--abi' || arg === '-a') {
     option.abi = true;
+    continue;
+  } else if (arg === '--napi') {
+    option.napi = true;
     continue;
   } else if (arg === '--no-help') {
     option.noHelp = true;
@@ -313,6 +318,9 @@ if (option.file && !option.webdriver) {
 } else if (option.abi) {
   console.log(process.versions.modules);
   process.exit(0);
+} else if (option.napi) {
+  console.log(process.versions.napi);
+  process.exit(0);
 } else if (option.interactive) {
   await startRepl();
 } else {
@@ -332,7 +340,8 @@ Options:
   -i, --interactive     Open a REPL to the main process.
   -r, --require         Module to preload (option can be repeated).
   -v, --version         Print the version.
-  -a, --abi             Print the Node ABI version.`;
+  -a, --abi             Print the Node ABI version.
+      --napi            Print the Node-API version.`;
 
     console.log(welcomeMessage);
   }
